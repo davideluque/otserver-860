@@ -56,6 +56,11 @@ void OutputMessagePool::sendAll() noexcept
 
 	firstBufferedAt = {};
 	flushingProtocols.swap(bufferedProtocols);
+	sendFlushing();
+}
+
+void OutputMessagePool::sendFlushing() noexcept
+{
 	flushing = true;
 
 	for (auto& protocol : flushingProtocols) {
@@ -84,6 +89,30 @@ void OutputMessagePool::flushIfDue() noexcept
 	if (std::chrono::steady_clock::now() - firstBufferedAt >= AUTOSEND_DELAY_DEFAULT) {
 		sendAll();
 	}
+}
+
+void OutputMessagePool::flushCycle() noexcept
+{
+	// THREAD-SAFETY: Must be called from dispatcher thread only.
+	flushIfDue();
+	if (flushing || bufferedProtocols.empty()) {
+		return;
+	}
+
+	const auto ready = std::partition(bufferedProtocols.begin(), bufferedProtocols.end(), [](const auto& protocol) {
+		const auto connection = protocol->getConnection();
+		return !connection || connection->hasPendingWrites();
+	});
+	if (ready == bufferedProtocols.end()) {
+		return;
+	}
+	flushingProtocols.assign(std::make_move_iterator(ready), std::make_move_iterator(bufferedProtocols.end()));
+	bufferedProtocols.erase(ready, bufferedProtocols.end());
+	if (bufferedProtocols.empty()) {
+		firstBufferedAt = {};
+	}
+	// An armed timer stays armed: it still covers clients left in the batch.
+	sendFlushing();
 }
 
 void OutputMessagePool::addProtocolToAutosend(Protocol_ptr protocol)

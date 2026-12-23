@@ -751,4 +751,82 @@ TEST_CASE(test_shutdown_releases_cleanup_queued_before_dispatcher_stop_exactly_o
 	CHECK(manager.getConnectionCount() == 0);
 }
 
+// Answers must leave with the cycle that produced them, but a client that is still
+// receiving must keep the batching: one packet per cycle would run it into the
+// pending write limit and disconnect it.
+TEST_CASE(test_cycle_flush_sends_to_idle_clients_and_batches_for_busy_ones)
+{
+	resetConnectionManager();
+	auto& pool = OutputMessagePool::getInstance();
+	ConnectedPair idle;
+	ConnectedPair busy;
+	const auto idleProtocol = std::make_shared<NullProtocol>(idle.connection);
+	const auto busyProtocol = std::make_shared<NullProtocol>(busy.connection);
+	struct Cleanup
+	{
+		OutputMessagePool& pool;
+		Protocol_ptr first, second;
+		~Cleanup()
+		{
+			pool.removeProtocolFromAutosend(first);
+			pool.removeProtocolFromAutosend(second);
+			g_dispatcher.shutdown();
+			g_reactor.drain();
+		}
+	} cleanup{pool, idleProtocol, busyProtocol};
+
+	const auto inFlight = busy.startPendingWrite();
+	std::exception_ptr failure;
+	bool completed = false;
+	g_dispatcher.start();
+	g_dispatcher.addTask([&] {
+		try {
+			const auto started = std::chrono::steady_clock::now();
+			idleProtocol->getOutputBuffer(1)->addByte(0x6D);
+			idleProtocol->getOutputBuffer(1)->addByte(0x83);
+			busyProtocol->getOutputBuffer(1)->addByte(0);
+			pool.flushCycle();
+			CHECK(!idleProtocol->getCurrentBuffer());
+			CHECK(ConnectionTestAccess::queueSize(*idle.connection) == 1);
+			// A batch that became due meanwhile (slow test machine) may leave; an early one may not.
+			CHECK(busyProtocol->getCurrentBuffer() != nullptr ||
+			      std::chrono::steady_clock::now() - started >= std::chrono::milliseconds(10));
+
+			// Far more cycles than the pending write limit, all within one batch.
+			for (int cycle = 1; cycle < 300; ++cycle) {
+				busyProtocol->getOutputBuffer(1)->addByte(static_cast<uint8_t>(cycle));
+				pool.flushCycle();
+			}
+			CHECK(!ConnectionTestAccess::isClosed(*busy.connection));
+			CHECK(ConnectionTestAccess::queueSize(*busy.connection) < 64);
+			// Unless the batch became due meanwhile, all 300 bytes still wait together.
+			if (ConnectionTestAccess::queueSize(*busy.connection) == 1) {
+				CHECK(busyProtocol->getCurrentBuffer()->getLength() == 300);
+			}
+
+			// The batch still leaves once it is due.
+			busyProtocol->getOutputBuffer(1)->addByte(0xFF);
+			std::this_thread::sleep_for(std::chrono::milliseconds(15));
+			pool.flushCycle();
+			CHECK(!busyProtocol->getCurrentBuffer());
+			CHECK(ConnectionTestAccess::queueSize(*busy.connection) >= 2);
+			completed = true;
+		} catch (...) {
+			failure = std::current_exception();
+		}
+		g_dispatcher.shutdown();
+	});
+	g_reactor.runLoop();
+	if (failure) std::rethrow_exception(failure);
+	CHECK(completed);
+	CHECK(!inFlight.expired());
+
+	// Both messages of the cycle reach the idle client in one packet, in order.
+	idle.ioContext.run_for(std::chrono::milliseconds(100));
+	CHECK(ConnectionTestAccess::queueSize(*idle.connection) == 0);
+	std::array<uint8_t, 2> received{};
+	asio::read(idle.peer, asio::buffer(received));
+	CHECK(received[0] == 0x6D && received[1] == 0x83);
+}
+
 TFS_TEST_MAIN()

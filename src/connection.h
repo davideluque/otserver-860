@@ -98,6 +98,11 @@ public:
 	void accept();
 
 	void send(const OutputMessage_ptr& msg);
+	bool hasPendingWrites()
+	{
+		std::scoped_lock lockClass(connectionLock);
+		return !messageQueue.empty();
+	}
 
 	uint32_t getIP();
 

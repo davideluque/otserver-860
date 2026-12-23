@@ -160,6 +160,10 @@ public:
 
 	void removeProtocolFromAutosend(const Protocol_ptr& protocol);
 	void flushIfDue() noexcept;
+	// Call after every reactor cycle. Sends the cycle's messages at once to clients
+	// whose connection is idle. A client that is still receiving earlier data keeps
+	// the normal batching, so a slow connection never gets more packets than before.
+	void flushCycle() noexcept;
 	// Dispatcher-only. A stopped scheduler or exhausted IDs can reject its timer.
 	bool needsAutosendRetry() const noexcept { return !sendScheduled; }
 
@@ -173,6 +177,7 @@ private:
 	void scheduleSendAll(std::chrono::milliseconds delay) noexcept;
 	void sendAllIfGeneration(uint64_t expectedGeneration) noexcept;
 	void sendAll() noexcept;
+	void sendFlushing() noexcept;
 
 	std::vector<Protocol_ptr> bufferedProtocols;
 	// Keep both batches' storage between flushes. A local swapped vector used to
