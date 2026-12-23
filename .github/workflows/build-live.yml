@@ -1,0 +1,73 @@
+# Builds the server on every pull request, on ARM64 Ubuntu 24.04 like the live server.
+# Needs no secrets and publishes nothing.
+name: Build (live, ARM64)
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-live-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash # turns on pipefail
+
+jobs:
+  build:
+    name: Build server (ARM64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            cmake ninja-build build-essential patch pkg-config \
+            libpugixml-dev libfmt-dev libssl-dev libspdlog-dev libabsl-dev zlib1g-dev \
+            libasio-dev libmariadb-dev libmariadb-dev-compat
+
+      - name: Build Lua 5.5 with the project's patch
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -O https://www.lua.org/ftp/lua-5.5.0.tar.gz
+          echo "57ccc32bbbd005cab75bcc52444052535af691789dba2b9016d5c50640d68b3d  lua-5.5.0.tar.gz" | sha256sum -c
+          tar xf lua-5.5.0.tar.gz
+          cd lua-5.5.0
+          patch -d src -p1 < "$GITHUB_WORKSPACE/tools/patches/lua-5.5.0-write-barrier.patch"
+          make -j"$(nproc)" linux MYCFLAGS="-fPIC"
+          sudo make install INSTALL_TOP=/usr/local
+
+      - name: Build simdutf and mio
+        working-directory: ${{ runner.temp }}
+        run: |
+          git clone -q --depth 1 -b v9.6.0 https://github.com/simdutf/simdutf.git
+          test "$(git -C simdutf rev-parse HEAD)" = 63c6779587cefaf043442fb248c594b71557336c
+          cmake -S simdutf -B simdutf/b -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DSIMDUTF_TESTS=OFF -DSIMDUTF_TOOLS=OFF
+          cmake --build simdutf/b
+          sudo cmake --install simdutf/b
+          git clone -q https://github.com/mandreyel/mio.git
+          git -C mio checkout -q 8b6b7d878c89e81614d05edca7936de41ccdd2da
+          cmake -S mio -B mio/b -G Ninja -DBUILD_TESTING=OFF -Dmio.tests=OFF
+          cmake --build mio/b
+          sudo cmake --install mio/b
+
+      - name: Build the server
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DENABLE_NATIVE_OPTIMIZATIONS=OFF \
+            -DLUA_INCLUDE_DIR=/usr/local/include -DLUA_LIBRARY=/usr/local/lib/liblua.a
+          cmake --build build
+
+      - name: Check the binary
+        run: |
+          file build/tfs | grep aarch64
+          ldd build/tfs | tee ldd.txt
+          ! grep "not found" ldd.txt
