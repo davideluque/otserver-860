@@ -140,7 +140,7 @@ csx
 AppPackages/
 
 # Others
-sql/
+/sql/
 *.Cache
 ClientBin/
 [Ss]tyle[Cc]op.*
@@ -277,3 +277,8 @@ config.local.lua
 # Local reports and notes
 /REPORT*.md
 /PROTOCOL-*-notes.md
+.my.cnf
+id_rsa*
+id_ed25519*
+*.p12
+*.pfx
