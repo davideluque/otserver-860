@@ -114,6 +114,8 @@ private:
 	// Player state snapshots and flush queue bookkeeping must run on the dispatcher thread.
 	void saveWorldState(uint32_t& failures);
 	bool schedulePlayerFlush(Player* player, bool trackSaveAll = false);
+	// Returns the creature ids of players recorded together and handed to workers.
+	std::unordered_set<uint32_t> schedulePlayerFlushGroup(const std::vector<std::shared_ptr<Player>>& players);
 	void onPlayerFlushed(uint32_t guid, IOLoginData::FlushResult result,
 	                     const std::shared_ptr<IOLoginData::PlayerSaveSnapshot>& save);
 	void acknowledgePlayerSave(uint32_t guid, const IOLoginData::PlayerSaveSnapshot& save);

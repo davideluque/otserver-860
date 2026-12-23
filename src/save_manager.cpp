@@ -143,7 +143,13 @@ bool SaveManager::saveAll(std::string_view reason, bool mandatory)
 	uint32_t rejectedCount = 0;
 	const auto& players = g_game.getPlayers();
 
+	const auto grouped = schedulePlayerFlushGroup(players);
+	playerCount += static_cast<uint32_t>(grouped.size());
+
 	for (const auto& player : players) {
+		if (grouped.contains(player->getID())) {
+			continue;
+		}
 		if (schedulePlayerFlush(player.get(), true)) {
 			playerCount++;
 		} else {
@@ -512,6 +518,73 @@ bool SaveManager::schedulePlayerFlush(Player* player, bool trackSaveAll /* = fal
 	}
 	dispatchPlayerFlush(guid, PendingPlayerFlush{player->getName(), std::move(*save), trackSaveAll, false});
 	return !hasFailedRecovery(guid);
+}
+
+std::unordered_set<uint32_t> SaveManager::schedulePlayerFlushGroup(
+    const std::vector<std::shared_ptr<Player>>& players)
+{
+	// One commit per player means one disk wait per player on the dispatcher. Record
+	// all snapshots durably in a single transaction instead, and start the workers
+	// only after it has committed. Clones share a GUID and must stay ordered, so only
+	// the first of them is grouped. Every player left out of the returned set has no
+	// worker and goes through schedulePlayerFlush(), including after a failure here:
+	// that path replaces any rows this transaction may have left for the player.
+	std::unordered_set<uint32_t> scheduled;
+	if (!g_dispatcher.isDispatcherThread() || Database::getInstance().isInTransaction()) {
+		return scheduled;
+	}
+
+	struct GroupedPlayer
+	{
+		uint32_t playerId;
+		uint32_t guid;
+		PendingPlayerFlush pending;
+	};
+	std::vector<GroupedPlayer> group;
+	std::unordered_set<uint32_t> guids;
+	const auto snapshotStart = std::chrono::steady_clock::now();
+	for (const auto& player : players) {
+		const uint32_t guid = player->getGUID();
+		// Claimed even when this player is skipped below: a later clone must not overtake it.
+		if (!guids.insert(guid).second || Stash::isMutating(*player) || hasFailedRecovery(guid) || hasPendingPlayerSave(guid)) {
+			continue;
+		}
+		auto save = IOLoginData::buildPlayerSave(player.get());
+		if (!save) {
+			continue;
+		}
+		group.emplace_back(player->getID(), guid, PendingPlayerFlush{player->getName(), std::move(*save), true, true});
+	}
+	cycleSnapshotUs += std::chrono::duration_cast<std::chrono::microseconds>(
+	    std::chrono::steady_clock::now() - snapshotStart).count();
+	if (group.empty()) {
+		return scheduled;
+	}
+
+	{
+		DBTransaction transaction;
+		if (!transaction.begin()) {
+			return scheduled;
+		}
+		for (auto& [playerId, guid, pending] : group) {
+			if (!writePendingFlushRows(guid, pending.save)) {
+				LOG_WARN("[SaveManager] Grouped save failed; saving players one by one.");
+				return scheduled;
+			}
+		}
+		if (!transaction.commit()) {
+			LOG_WARN("[SaveManager] Grouped save could not be committed; saving players one by one.");
+			return scheduled;
+		}
+	}
+
+	for (auto& [playerId, guid, pending] : group) {
+		flushInFlight.insert(guid);
+		beginTrackedFlush();
+		dispatchPlayerFlush(guid, std::move(pending));
+		scheduled.insert(playerId);
+	}
+	return scheduled;
 }
 
 void SaveManager::onPlayerFlushed(uint32_t guid, IOLoginData::FlushResult result,

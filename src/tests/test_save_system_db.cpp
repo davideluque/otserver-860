@@ -79,6 +79,20 @@ struct SaveManagerTestAccess
 	}
 };
 
+struct SaveSystemTestAccess
+{
+	static void login(const std::shared_ptr<Player>& player)
+	{
+		g_game.creatureSharedRefs[player->getID()] = player;
+		g_game.addPlayer(player.get());
+	}
+	static void logout(const std::shared_ptr<Player>& player)
+	{
+		g_game.removePlayer(player.get());
+		g_game.creatureSharedRefs.erase(player->getID());
+	}
+};
+
 namespace {
 
 constexpr uint32_t ACCOUNT_EMPTY = 910001;
@@ -522,6 +536,108 @@ TEST_CASE(save_system_audit_database_regressions)
 			CHECK(!recovered.hasFailedRecovery(PLAYER_A));
 			CHECK(queryNumber(fmt::format("SELECT `balance` AS value FROM `players` WHERE `id`={}", PLAYER_A)) == 12345);
 			CHECK(queryNumber(fmt::format("SELECT COUNT(*) AS value FROM `player_save_async_pending` WHERE `guid`={}", PLAYER_A)) == 0);
+		});
+	}
+
+	// 9. A full save records all online players in one transaction before any worker writes them, falls back
+	// to one transaction per player when the shared one fails, and keeps clones (same GUID) ordered.
+	{
+		auto playerB = std::make_shared<Player>(nullptr);
+		initPlayer(*playerB, PLAYER_B, "AuditPlayerB", 1);
+		playerB->setID();
+		auto cloneB = std::make_shared<Player>(nullptr);
+		initPlayer(*cloneB, PLAYER_B, "AuditPlayerB", 1);
+		cloneB->setID();
+		const auto countWal = [](uint32_t guid) {
+			return queryNumber(fmt::format("SELECT COUNT(*) AS value FROM `player_save_async_pending` WHERE `guid`={}", guid));
+		};
+		const auto balanceOf = [](uint32_t guid) {
+			return queryNumber(fmt::format("SELECT `balance` AS value FROM `players` WHERE `id`={}", guid));
+		};
+		// Section 6 left a coalesced follow-up save requested; let it run before anyone is online.
+		dispatch([&] { CHECK(g_saveManager.saveAll("manual", false)); });
+		drainReactorUntil([&] { return !g_saveManager.isSaving(); });
+		dispatch([] {});
+		drainReactorUntil([&] { return !g_saveManager.isSaving(); });
+
+		dispatch([&] {
+			SaveSystemTestAccess::login(playerA);
+			SaveSystemTestAccess::login(playerB);
+			CHECK(g_game.getPlayers().size() == 2);
+			// Counts the rows written for the first player of a save and, when armed, rejects the second
+			// player once. Session variables survive the rollback, so they show what was undone.
+			execSql("DROP TRIGGER IF EXISTS `audit_wal`");
+			execSql("CREATE TRIGGER `audit_wal` BEFORE INSERT ON `player_save_async_pending` FOR EACH ROW BEGIN "
+			        "IF @audit_first = 0 THEN SET @audit_first = NEW.`guid`; END IF; "
+			        "IF NEW.`guid` = @audit_first THEN SET @audit_rows = @audit_rows + 1; "
+			        "ELSEIF @audit_fail = 1 THEN SET @audit_fail = 0; "
+			        "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'audit'; END IF; END");
+		});
+
+		const auto fullSave = [&](uint64_t balance, bool failShared, uint64_t expectedB) {
+			std::promise<void> releaseGate;
+			auto gate = releaseGate.get_future().share();
+			auto blocker = g_threadPool.submit_task([gate] { gate.wait(); });
+			struct Release
+			{
+				std::promise<void>& signal;
+				bool done = false;
+				void now() { if (!done) { done = true; signal.set_value(); } }
+				~Release() { now(); }
+			} release{releaseGate};
+
+			dispatch([&] {
+				playerA->setBankBalance(balance + 1);
+				playerB->setBankBalance(balance + 2);
+				cloneB->setBankBalance(balance + 3);
+				execSql(fmt::format("SET @audit_first = 0, @audit_rows = 0, @audit_fail = {}", failShared ? 1 : 0));
+				CHECK(g_saveManager.saveAll("manual", false));
+				CHECK(queryNumber("SELECT @audit_fail AS value") == 0);
+				CHECK(!Database::getInstance().isInTransaction());
+				// Durable while no worker has written anything yet.
+				CHECK(countWal(PLAYER_A) > 1);
+				CHECK(countWal(PLAYER_B) > 1);
+				CHECK(balanceOf(PLAYER_A) != balance + 1);
+				CHECK(!g_saveManager.hasFailedRecovery(PLAYER_A));
+				CHECK(!g_saveManager.hasFailedRecovery(PLAYER_B));
+				if (failShared) {
+					// The rejected second player undid the first one too, which was then written again:
+					// both were in the same transaction.
+					const auto first = static_cast<uint32_t>(queryNumber("SELECT @audit_first AS value"));
+					CHECK(queryNumber("SELECT @audit_rows AS value") == 2 * countWal(first));
+				}
+			});
+
+			release.now();
+			blocker.get();
+			drainReactorUntil([&] { return !g_saveManager.isSaving(); });
+			dispatch([&] {
+				CHECK(balanceOf(PLAYER_A) == balance + 1);
+				CHECK(balanceOf(PLAYER_B) == expectedB);
+				CHECK(countWal(PLAYER_A) == 0);
+				CHECK(countWal(PLAYER_B) == 0);
+			});
+		};
+		fullSave(300, false, 302);
+		fullSave(700, true, 702);
+
+		uint64_t lastOfB = 0;
+		dispatch([&] {
+			SaveSystemTestAccess::login(cloneB);
+			CHECK(g_game.getPlayers().size() == 3);
+			// The clone saved last wins, as it did when every player had its own transaction.
+			for (const auto& player : g_game.getPlayers()) {
+				if (player == playerB) lastOfB = 902;
+				if (player == cloneB) lastOfB = 903;
+			}
+		});
+		fullSave(900, false, lastOfB);
+
+		dispatch([&] {
+			execSql("DROP TRIGGER `audit_wal`");
+			SaveSystemTestAccess::logout(cloneB);
+			SaveSystemTestAccess::logout(playerB);
+			SaveSystemTestAccess::logout(playerA);
 		});
 	}
 }
