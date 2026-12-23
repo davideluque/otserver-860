@@ -978,7 +978,7 @@ int startServer()
 		}
 #endif
 		startupCompleted = true;
-		g_reactor.setPostCycleHook([]() { OutputMessagePool::getInstance().flushIfDue(); });
+		g_reactor.setPostCycleHook([]() { OutputMessagePool::getInstance().flushCycle(); });
 		g_reactor.runLoop();
 		g_reactor.setPostCycleHook(nullptr);
 		}
