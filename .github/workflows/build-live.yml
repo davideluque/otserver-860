@@ -12,6 +12,10 @@ concurrency:
   group: build-live-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    shell: bash # turns on pipefail
+
 jobs:
   build:
     name: Build server (ARM64)
