@@ -140,7 +140,7 @@ csx
 AppPackages/
 
 # Others
-sql/
+/sql/
 *.Cache
 ClientBin/
 [Ss]tyle[Cc]op.*
@@ -248,3 +248,37 @@ compile_commands.json
 /build-tsan-linux-tests/
 
 /data/echo-warden-pending/
+
+#############
+## Local files that must never reach this public repository
+#############
+# Settings and passwords
+.env
+.env.*
+*.env
+config.lua.*
+!config.lua.dist
+config.local.lua
+# Keys (the tracked key.pem is the public default one)
+*.pem
+*.key
+# Database dumps and backups
+*.sql.gz
+*.sql.zst
+*.dump
+*dump*.sql
+*backup*.sql
+/database/
+# Runtime output; can hold player names, chat and IPs
+/data/logs/
+/data/log/
+/data/cache/
+/data/reports/**/*.txt
+# Local reports and notes
+/REPORT*.md
+/PROTOCOL-*-notes.md
+.my.cnf
+id_rsa*
+id_ed25519*
+*.p12
+*.pfx
