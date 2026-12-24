@@ -196,7 +196,8 @@ local gold = change:keyword("gold")
 gold:respond("How many platinum coins would you like to get?")
 local answer = gold:onAnswer()
 function answer:callback(npc, player, message, handler)
-    local money = tonumber(message) * 100
+    local coins = tonumber(message)
+    local money = isValidMoney(coins) and coins * 100 or 0
     local valid = isValidMoney(money)
     if valid then
         if player:getItemCount(ITEM_GOLD_COIN) < money then
@@ -237,6 +238,10 @@ function answer:callback(npc, player, message, handler)
     local money = tonumber(message)
     local valid = isValidMoney(money)
     if valid then
+        -- Only full coins: rounding would give money away
+        if money % 100 ~= 0 then
+            return false, "I can only change full platinum coins. Please ask for a multiple of 100 gold coins."
+        end
         if player:getItemCount(ITEM_PLATINUM_COIN) * 100 < money then
             return false, "You don't have enough platinum coins to change " .. money .. " gold coins."
         end
@@ -303,6 +308,9 @@ function answer:callback(npc, player, message, handler)
     local money = tonumber(message)
     local valid = isValidMoney(money)
     if valid then
+        if money % 100 ~= 0 then
+            return false, "I can only change full crystal coins. Please ask for a multiple of 100 platinum coins."
+        end
         if player:getItemCount(ITEM_CRYSTAL_COIN) * 10000 < money * 100 then
             return false, "You don't have enough crystal coins to change into " .. money .. " platinum coins."
         end
