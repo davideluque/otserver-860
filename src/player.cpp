@@ -2882,6 +2882,7 @@ void Player::onCreatureAppear(Creature* creature, bool isLogin)
 			addCondition(std::move(condition));
 		}
 		storedConditionList.clear();
+		restorePzLock();
 
 		if (defaultOutfit.lookAddons >= getInteger(ConfigManager::MAX_ADDON_ATTRIBUTES)) {
 			const Outfit* outfit = Outfits::getInstance().getOutfitByLookType(defaultOutfit.lookType, sex);
@@ -4631,11 +4632,22 @@ void Player::addInFightTicks(bool pzlock /*= false*/)
 	int64_t ticks = getInteger(ConfigManager::PZ_LOCKED);
 	if (pzlock) {
 		// After killing a player the block and the white skull last longer (whiteSkullTime is in seconds)
-		ticks = std::max(ticks, getInteger(ConfigManager::WHITE_SKULL_TIME) * 1000);
+		constexpr int64_t maxSeconds = std::numeric_limits<int32_t>::max() / 1000;
+		ticks = std::max(ticks, std::min(getInteger(ConfigManager::WHITE_SKULL_TIME), maxSeconds) * 1000);
 	}
 
 	auto condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_INFIGHT, ticks, 0);
 	addCondition(std::move(condition));
+}
+
+void Player::restorePzLock()
+{
+	// Only the block after killing a player lasts longer than a normal fight.
+	// Without this, losing the connection for a minute would end it.
+	const auto fight = getCondition(CONDITION_INFIGHT, CONDITIONID_DEFAULT);
+	if (fight && fight->getTicks() > getInteger(ConfigManager::PZ_LOCKED)) {
+		pzLocked = true;
+	}
 }
 
 // Account Manager functionality removed
