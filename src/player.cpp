@@ -2646,8 +2646,10 @@ void Player::sendPing()
 	}
 
 	if (noPongTime >= noPongKickTime) {
-		// After attacking a player the character stays until the block ends, also without a connection
-		if (isConnecting || inNoLogoutZone || logoutRequested || pzLocked) {
+		// The long block after killing a player keeps the character in the game, also without a connection
+		const auto fight = getCondition(CONDITION_INFIGHT, CONDITIONID_DEFAULT);
+		const bool longBlock = pzLocked && fight && fight->getTicks() > getInteger(ConfigManager::PZ_LOCKED);
+		if (isConnecting || inNoLogoutZone || logoutRequested || longBlock) {
 			return;
 		}
 
