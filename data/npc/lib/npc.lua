@@ -274,7 +274,8 @@ function Player.getTotalMoney(self)
 	return self:getMoney() + self:getBankBalance()
 end
 
-function isValidMoney(money) return isNumber(money) and money > 0 end
+-- Coins are whole: parts would be rounded differently when taking and when giving
+function isValidMoney(money) return isNumber(money) and money > 0 and money % 1 == 0 end
 
 function getMoneyCount(string)
 	local b, e = string:find("%d+")
