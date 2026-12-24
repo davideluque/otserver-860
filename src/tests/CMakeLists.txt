@@ -29,6 +29,12 @@ if (TFS_LUA_TEST_EXECUTABLE)
         COMMAND ${TFS_LUA_TEST_EXECUTABLE}
             ${PROJECT_SOURCE_DIR}/tools/test_step_tile_callbacks.lua
             ${PROJECT_SOURCE_DIR}/data/events/scripts/player.lua)
+    add_test(NAME test_npc_travel
+        COMMAND ${TFS_LUA_TEST_EXECUTABLE}
+            ${PROJECT_SOURCE_DIR}/.github/tests/npc_travel_keywords.lua
+            ${PROJECT_SOURCE_DIR}/data/npc/lib/revnpcsys/handler.lua
+            ${PROJECT_SOURCE_DIR}/data/npc/lib/revnpcsys/requirements.lua
+            ${PROJECT_SOURCE_DIR}/data/npc/lib/revnpcsys/modules.lua)
 endif()
 
 # Missing DB credentials are a real CTest skip, never an apparent pass.

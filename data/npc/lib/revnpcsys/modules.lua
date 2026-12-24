@@ -45,8 +45,13 @@ function NpcsHandler:travelTo(params)
         accept:teleport(dest.position)
 
         local require = accept:requirements()
+        -- Only an attack on a player stops a trip. After a fight with monsters
+        -- the player may travel, unless the destination says otherwise.
         require:isPzLocked(dest.isPzLocked == true)
-        require:isInfight(dest.isInfight == true)
+        if not dest.isPzLocked then
+            require:failureRespond("First get rid of those blood stains! You are not going to ruin my vehicle!", REQUIREMENTS.pzLocked)
+        end
+        if dest.isInfight ~= nil then require:isInfight(dest.isInfight) end
         if dest.money then require:removeMoney(dest.money) end
         if dest.level then require:level(dest.level) end
         if dest.premium ~= nil then require:premium(dest.premium) end
