@@ -1,5 +1,20 @@
 local wheelSystemConfigKey = configKeys and configKeys.WHEEL_SYSTEM_ENABLED or WHEEL_SYSTEM_ENABLED
+
+-- Spells use these whether the wheel system is on or off.
+WHEEL_GRADE_NONE = 0
+
 if wheelSystemConfigKey and not configManager.getBoolean(wheelSystemConfigKey) then
+	function Player.upgradeSpellsWOD(self, spellName)
+		return WHEEL_GRADE_NONE
+	end
+
+	function Player.getWheelSpellHealingPercentBonus(self, spellName)
+		return 0
+	end
+
+	function Player.applyWheelHealingLinkSelfHeal(self, target, hpBefore)
+	end
+
 	return
 end
 
