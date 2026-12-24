@@ -9,7 +9,8 @@ end
 
 function canChain(creature, target)
 	if target:isPlayer() then
-		if target:getPosition():isProtectionZoneTile() then
+		local tile = target:getTile()
+		if not tile or tile:hasFlag(TILESTATE_PROTECTIONZONE) then
 			return false
 		end
 		return true
