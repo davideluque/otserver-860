@@ -202,7 +202,14 @@ TEST_CASE(lua_callbacks_emit_stats_and_timer_origins_when_monitor_is_active)
 {
 	Fixture fixture(true, true);
 	fixture.verifyBehavior();
-	fixture.invoke(fixture.voidEvent, false, true, "data/events/timer_origin.lua:42");
+	// The report leaves out callbacks below 0.1% of the total time. One fast call takes about a
+	// microsecond, so a single scheduling pause elsewhere could hide it. Repeat the fast calls
+	// until they take a visible share.
+	for (int call = 0; call < 3000; ++call) {
+		fixture.invoke(fixture.trueEvent, true, true);
+		fixture.invoke(fixture.voidEvent, false, true);
+		fixture.invoke(fixture.voidEvent, false, true, "data/events/timer_origin.lua:42");
+	}
 	const auto stats = fixture.statsText();
 #ifdef STATS_ENABLED
 	CHECK(stats.find("gate_return_true") != std::string::npos);
