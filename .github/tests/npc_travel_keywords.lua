@@ -9,6 +9,11 @@ assert(loadfile(handlerScript))()
 assert(loadfile(requirementsScript))()
 assert(loadfile(modulesScript))()
 
+MESSAGE_LIST = { item = 'Not enough eligible items.', infight = 'not in fight', notInfight = 'in fight',
+  pzLocked = 'not blocked', notPzLocked = 'blocked' }
+REQUIREMENTS = { inFight = 7, pzLocked = 8, removeItem = 9 }
+CONDITION_INFIGHT, CONDITIONID_DEFAULT, CONDITIONID_COMBAT = 1, 0, 1
+
 local handler = NpcsHandler('Test Captain')
 local greet = handler:keyword(handler.greetWords)
 local trip = greet:keyword('trip')
@@ -18,7 +23,8 @@ handler:travelTo({
   trip = { position = position },
   travel = { position = position },
   destination = { position = position },
-  timberport = { position = position }
+  timberport = { position = position },
+  calm = { position = position, isInfight = false }
 })
 assert(greet:isKeyword('trip') == trip and trip:getResponse() == 'Original trip menu.',
   'a city replaced an existing greeting-level menu')
@@ -30,13 +36,26 @@ assert(travelMenu:isKeyword('trip'):isKeyword('yes').teleportPosition.position =
 assert(greet:isKeyword('timberport') == travelMenu:isKeyword('timberport'),
   'a normal direct destination stopped working')
 
+-- A fight with monsters does not stop a trip, an attack on a player does.
+local function board(city, fighting, blocked)
+  local need = travelMenu:isKeyword(city):isKeyword('yes'):requirements()
+  local ok, _, kind = need:init({
+    getCondition = function() return fighting or nil end,
+    isPzLocked = function() return blocked end
+  })
+  return ok, kind and need:getFailureRespond(kind)
+end
+assert(board('timberport', false, false), 'a calm player cannot travel')
+assert(board('timberport', true, false), 'a player who only fought monsters cannot travel')
+local ok, text = board('timberport', true, true)
+assert(not ok and text:find('blood stains'), 'a player who attacked a player can travel, or hears the wrong reason')
+assert(not board('calm', true, false), 'a destination can no longer ask for a calm player')
+
 -- Preserve the established default: equipped quest/travel items are protected
 -- unless the destination explicitly opts in to removing them.
 local function requirement()
   return setmetatable({}, { __index = NpcRequirements })
 end
-MESSAGE_LIST = { item = 'Not enough eligible items.' }
-REQUIREMENTS = { removeItem = 9 }
 string.replaceTags = function(text) return text end
 ItemType = function(id)
   return { getId = function() return id end, getName = function() return 'ticket' end }
