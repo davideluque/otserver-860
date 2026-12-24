@@ -46,7 +46,9 @@ timeToDecreaseFrags = 24 * 60 * 60
 whiteSkullTime = 15 * 60
 stairJumpExhaustion = 2000
 experienceByKillingPlayers = false
-pzLockSkullAttacker = false
+-- true: fighting back against a player who attacked first gives no protection zone block (as in 8.60)
+-- false: fighting back gives the block too
+pzLockSkullAttacker = true
 allowAutoAttackWithoutExhaustion = true
 -- Directional melee swing marks for AstraClient and OTC-Fonticak (opcode 0x93).
 -- When false, OTC clients receive no melee swing visuals. Classic clients are unaffected.
