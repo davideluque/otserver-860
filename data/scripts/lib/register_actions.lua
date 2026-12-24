@@ -205,7 +205,7 @@ function onUseShovel(player, item, fromPosition, target, toPosition, isHotkey)
 			ground:transform(615)
 			ground:decay()
 		elseif randomValue == 1 then
-			Game.createItem(2159, 1, toPosition)
+			Game.createItem(3042, 1, toPosition) -- scarab coin
 			player:addAchievementProgress("Gold Digger", 100)
 		elseif randomValue > 95 then
 			Game.createMonster("Scarab", toPosition)
