@@ -170,7 +170,11 @@ end
 
 local function addAmountSteps(topic)
     local answer = topic:onAnswer()
-    answer.callback = globalAnswer.callback
+    function answer:callback(npc, player, message, handler)
+        local ok, reply = globalAnswer.callback(self, npc, player, message, handler)
+        -- A refused amount ends the topic: go back to the menu instead of waiting for yes or no
+        return ok and state[player:getGuid()] ~= TOPIC.NONE, reply
+    end
     answer.failureResponse = globalAnswer.failureResponse
 
     local yes = answer:keyword("yes")
