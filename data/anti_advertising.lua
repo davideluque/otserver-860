@@ -50,7 +50,7 @@ function antiAdvertising.checkText(text)
         return true, "www"
     end
     for _, ending in ipairs(antiAdvertising.addressEndings) do
-        if normalizedText:find("%w%." .. ending .. "%f[%W]") then
+        if normalizedText:find("[^%s%p]%." .. ending .. "%f[%W]") then
             return true, ending
         end
     end

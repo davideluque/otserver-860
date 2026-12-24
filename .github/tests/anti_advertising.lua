@@ -8,7 +8,7 @@ local allowed = {
 }
 local blocked = {
 	"join myserver.com", "MyServer.COM!", "play at foo.com.br now", "foo.org", "foo.net:7171", "best.online",
-	"http://foo.example", "https://foo.example", "www.foo.example", "foo.ddns.net", "foo.sytes.net",
+	"http://foo.example", "https://foo.example", "www.foo.example", "CAFÉ.COM", "café.com", "foo.ddns.net", "foo.sytes.net",
 	"come to rubinot", "Aurera is better", "arcana nemesis!",
 }
 
@@ -17,7 +17,7 @@ for _, text in ipairs(allowed) do
 end
 for _, text in ipairs(blocked) do
 	local isBlocked, notice = checkMessage(text, false)
-	assert(isBlocked == true and notice ~= "", "must be blocked: " .. text)
+	assert(isBlocked == true and type(notice) == "string" and notice ~= "", "must be blocked: " .. text)
 	assert(checkMessage(text, true) == false, "staff is not filtered: " .. text)
 end
 print("anti_advertising: ok")
