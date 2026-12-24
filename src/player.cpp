@@ -84,6 +84,14 @@ bool playerIsMonkVocation(const Vocation* vocation)
 	return vocation && (vocation->getId() == 9 || vocation->getFromVocation() == 9);
 }
 
+// Base vocations a new character can have. A Monk could not use its spells or
+// get its first items while the vocation is turned off.
+bool accountManagerOffersVocation(const Vocation& vocation)
+{
+	return vocation.getId() != 0 && vocation.getFromVocation() == vocation.getId() &&
+	       (ConfigManager::getBoolean(ConfigManager::MONK_VOCATION_ENABLED) || !playerIsMonkVocation(&vocation));
+}
+
 uint32_t getStanceConditionSubId(Stance_t stance)
 {
 	switch (stance) {
@@ -9358,7 +9366,7 @@ void Player::handleAccountManager(const std::string& text, std::ostringstream& m
 
 			for (const auto& it : vocationsMap) {
 				const Vocation& voc = *it.second;
-				if (voc.getFromVocation() == voc.getId() && voc.getId() != 0) {
+				if (accountManagerOffersVocation(voc)) {
 					count++;
 				}
 			}
@@ -9366,7 +9374,7 @@ void Player::handleAccountManager(const std::string& text, std::ostringstream& m
 			size_t current = 0;
 			for (const auto& it : vocationsMap) {
 				const Vocation& voc = *it.second;
-				if (voc.getFromVocation() == voc.getId() && voc.getId() != 0) {
+				if (accountManagerOffersVocation(voc)) {
 					if (!firstPart) {
 						current++;
 						if (current == count) {
@@ -9403,7 +9411,7 @@ void Player::handleAccountManager(const std::string& text, std::ostringstream& m
 		if (vocationIdOpt.has_value()) {
 			uint16_t vocationId = vocationIdOpt.value();
 			Vocation* vocation = g_vocations.getVocation(vocationId);
-			if (vocation && vocation->getFromVocation() == vocation->getId() && vocation->getId() != 0) {
+			if (vocation && accountManagerOffersVocation(*vocation)) {
 				msg << "So you would like to be " << vocation->getVocName() << "... are you sure? Type 'yes' or 'no'.";
 				managerData.vocationId = vocation->getId();
 				managerTalkState[11] = false;
