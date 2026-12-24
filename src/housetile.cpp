@@ -67,8 +67,12 @@ void HouseTile::updateHouse(Item* item)
 
 bool HouseTile::hasDoor() const
 {
+	// Some windows are of the door type too; only real house doors have a number.
 	const TileItemVector* items = getItemList();
-	return items && std::any_of(items->begin(), items->end(), [](const auto& item) { return item->getDoor() != nullptr; });
+	return items && std::any_of(items->begin(), items->end(), [](const auto& item) {
+		const auto door = item->getDoor();
+		return door && door->getDoorId() != 0;
+	});
 }
 
 ReturnValue HouseTile::queryAdd(int32_t index, const Thing& thing, uint32_t count, uint32_t flags,

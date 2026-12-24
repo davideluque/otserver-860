@@ -51,6 +51,15 @@ struct Fixture
 		setType(doorId, ITEM_GROUP_NONE, true);
 	}
 
+	static std::shared_ptr<Door> door(uint32_t number)
+	{
+		auto door = std::make_shared<Door>(doorId);
+		if (number != 0) {
+			door->setDoorId(number);
+		}
+		return door;
+	}
+
 	HouseTile& tile(const std::shared_ptr<Item>& item)
 	{
 		auto& tile = tiles.emplace_back(std::make_shared<HouseTile>(100, 100, 7, house));
@@ -69,11 +78,13 @@ TEST_CASE(stranger_is_told_about_the_invitation_only_where_one_could_enter)
 	CHECK(!f.house->isInvited(f.stranger.get()));
 	auto& free = f.tile(nullptr);
 	auto& wall = f.tile(std::make_shared<Item>(wallId));
-	auto& closedDoor = f.tile(std::make_shared<Door>(doorId));
+	auto& window = f.tile(Fixture::door(0)); // windows such as 7025 are of the door type
+	auto& closedDoor = f.tile(Fixture::door(1));
 
 	CHECK(free.queryAdd(0, *f.stranger, 1, 0) == RETURNVALUE_PLAYERISNOTINVITED);
 	CHECK(closedDoor.queryAdd(0, *f.stranger, 1, 0) == RETURNVALUE_PLAYERISNOTINVITED);
 	CHECK(wall.queryAdd(0, *f.stranger, 1, 0) == RETURNVALUE_NOTPOSSIBLE);
+	CHECK(window.queryAdd(0, *f.stranger, 1, 0) == RETURNVALUE_NOTPOSSIBLE);
 	CHECK(wall.queryAdd(0, *f.stranger, 1, FLAG_PATHFINDING) == RETURNVALUE_NOTPOSSIBLE);
 
 	// Map::placeCreature ignores blocking items and looks for this exact answer at login.
@@ -90,7 +101,7 @@ TEST_CASE(invited_player_is_stopped_by_walls_only)
 	CHECK(f.house->isInvited(f.invited.get()));
 	CHECK(f.tile(nullptr).queryAdd(0, *f.invited, 1, 0) == RETURNVALUE_NOERROR);
 	CHECK(f.tile(std::make_shared<Item>(wallId)).queryAdd(0, *f.invited, 1, 0) != RETURNVALUE_NOERROR);
-	CHECK(f.tile(std::make_shared<Door>(doorId)).queryAdd(0, *f.invited, 1, 0) != RETURNVALUE_NOERROR);
+	CHECK(f.tile(Fixture::door(1)).queryAdd(0, *f.invited, 1, 0) != RETURNVALUE_NOERROR);
 }
 
 TFS_TEST_MAIN()
