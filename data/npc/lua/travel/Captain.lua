@@ -13,7 +13,10 @@ handler:setFarewellResponse({"Farewell, |PLAYERNAME|."})
 local greet = handler:keyword(handler.greetWords)
 greet:setGreetResponse({"Welcome on board, |PLAYERNAME|."})
 greet:keyword("captain"):respond("I am the captain of this sailing-ship.")
-greet:keyword("trip"):respond("Where do you want to go? To Classic City, Timberport, Sandstone or Ice?")
+local trip = greet:keyword("trip")
+trip:respond("Where do you want to go? To {Classic City}, {Timberport}, {Sandstone} or {Ice}?")
+-- Stay at the greeting menu, so the player can answer with a city
+trip:resetTalkState()
 
 local destinations = {
     classiccity  = { position = Position(1014, 926, 6), money = 100, premium = true },
@@ -22,3 +25,8 @@ local destinations = {
     ice          = { position = Position(1159, 902, 6), money = 150, premium = true }
 }
 handler:travelTo(destinations)
+
+-- Accept the name as the captain says it
+for _, menu in ipairs({ greet, greet:keyword("travel") }) do
+    menu.keywords["classic city"] = menu.keywords["classiccity"]
+end
