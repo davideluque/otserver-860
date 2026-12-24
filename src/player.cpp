@@ -4628,8 +4628,13 @@ void Player::addInFightTicks(bool pzlock /*= false*/)
 		pzLocked = true;
 	}
 
-	auto condition =
-	    Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_INFIGHT, getInteger(ConfigManager::PZ_LOCKED), 0);
+	int64_t ticks = getInteger(ConfigManager::PZ_LOCKED);
+	if (pzlock) {
+		// After killing a player the block and the white skull last longer (whiteSkullTime is in seconds)
+		ticks = std::max(ticks, getInteger(ConfigManager::WHITE_SKULL_TIME) * 1000);
+	}
+
+	auto condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_INFIGHT, ticks, 0);
 	addCondition(std::move(condition));
 }
 
