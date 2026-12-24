@@ -28,4 +28,15 @@ TEST_CASE(shared_experience_distance_uses_the_names_the_server_reads)
 	}
 }
 
+TEST_CASE(fighting_back_gives_no_block)
+{
+	const auto root = std::filesystem::path(__FILE__).parent_path().parent_path().parent_path();
+	std::unique_ptr<lua_State, decltype(&lua_close)> state(luaL_newstate(), lua_close);
+	lua_State* L = state.get();
+	luaL_openlibs(L);
+	CHECK(luaL_dofile(L, (root / "config.lua.dist").string().c_str()) == LUA_OK);
+	CHECK(lua_getglobal(L, "pzLockSkullAttacker") == LUA_TBOOLEAN);
+	CHECK(lua_toboolean(L, -1) != 0);
+}
+
 TFS_TEST_MAIN()
