@@ -2646,7 +2646,8 @@ void Player::sendPing()
 	}
 
 	if (noPongTime >= noPongKickTime) {
-		if (isConnecting || inNoLogoutZone || logoutRequested) {
+		// After attacking a player the character stays until the block ends, also without a connection
+		if (isConnecting || inNoLogoutZone || logoutRequested || pzLocked) {
 			return;
 		}
 
@@ -2882,7 +2883,6 @@ void Player::onCreatureAppear(Creature* creature, bool isLogin)
 			addCondition(std::move(condition));
 		}
 		storedConditionList.clear();
-		restorePzLock();
 
 		if (defaultOutfit.lookAddons >= getInteger(ConfigManager::MAX_ADDON_ATTRIBUTES)) {
 			const Outfit* outfit = Outfits::getInstance().getOutfitByLookType(defaultOutfit.lookType, sex);
@@ -4638,16 +4638,6 @@ void Player::addInFightTicks(bool pzlock /*= false*/)
 
 	auto condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_INFIGHT, ticks, 0);
 	addCondition(std::move(condition));
-}
-
-void Player::restorePzLock()
-{
-	// Only the block after killing a player lasts longer than a normal fight.
-	// Without this, losing the connection for a minute would end it.
-	const auto fight = getCondition(CONDITION_INFIGHT, CONDITIONID_DEFAULT);
-	if (fight && fight->getTicks() > getInteger(ConfigManager::PZ_LOCKED)) {
-		pzLocked = true;
-	}
 }
 
 // Account Manager functionality removed

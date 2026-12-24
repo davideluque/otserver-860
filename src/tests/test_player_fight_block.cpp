@@ -56,20 +56,6 @@ TEST_CASE(killing_a_player_blocks_for_white_skull_time)
 	CHECK(f.player->isPzLocked());
 }
 
-TEST_CASE(login_restores_only_the_long_block)
-{
-	Fixture f;
-	const auto login = [&](int32_t ticks) {
-		auto player = std::make_shared<Player>(nullptr);
-		player->setGroup(std::make_shared<Group>());
-		player->addCondition(Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_INFIGHT, ticks, 0));
-		player->restorePzLock();
-		return player->isPzLocked();
-	};
-	CHECK(!login(60000));
-	CHECK(login(14 * 60 * 1000));
-}
-
 TEST_CASE(a_very_long_white_skull_time_does_not_overflow)
 {
 	Fixture f;

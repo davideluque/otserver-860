@@ -983,7 +983,6 @@ public:
 	void addCombatExhaust(uint32_t ticks);
 	void addHealExhaust(uint32_t ticks);
 	void addInFightTicks(bool pzlock = false);
-	void restorePzLock();
 
 	uint64_t getGainedExperience(const std::shared_ptr<Creature>& attacker) const override;
 	uint64_t getGainedExperience(const std::shared_ptr<Creature>& attacker, double damageRatio) const override;
