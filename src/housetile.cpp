@@ -65,6 +65,16 @@ void HouseTile::updateHouse(Item* item)
 	}
 }
 
+bool HouseTile::hasDoor() const
+{
+	// Some windows are of the door type too; only real house doors have a number.
+	const TileItemVector* items = getItemList();
+	return items && std::any_of(items->begin(), items->end(), [](const auto& item) {
+		const auto door = item->getDoor();
+		return door && door->getDoorId() != 0;
+	});
+}
+
 ReturnValue HouseTile::queryAdd(int32_t index, const Thing& thing, uint32_t count, uint32_t flags,
                                 Creature* actor /* = nullptr*/) const
 {
@@ -91,6 +101,11 @@ ReturnValue HouseTile::queryAdd(int32_t index, const Thing& thing, uint32_t coun
 	if (const Creature* creature = thing.getCreature()) {
 		if (const Player* player = creature->getPlayer()) {
 			if (!house->isInvited(player)) {
+				// Walls and windows stop everyone, so they say nothing about invitations.
+				// Every path here refuses the player; only the reason differs.
+				if (hasFlag(TILESTATE_BLOCKSOLID) && !hasBitSet(FLAG_IGNOREBLOCKITEM, flags) && !hasDoor()) {
+					return RETURNVALUE_NOTPOSSIBLE;
+				}
 				if (house->getType() == HOUSE_TYPE_GUILDHALL) {
 					return RETURNVALUE_ONLYGUILDMEMBERSMAYENTER;
 				}

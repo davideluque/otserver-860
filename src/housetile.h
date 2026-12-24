@@ -37,6 +37,7 @@ public:
 
 private:
 	void updateHouse(Item* item);
+	bool hasDoor() const;
 
 	std::weak_ptr<House> house;
 };
