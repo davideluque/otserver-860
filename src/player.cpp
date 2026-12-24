@@ -2646,7 +2646,10 @@ void Player::sendPing()
 	}
 
 	if (noPongTime >= noPongKickTime) {
-		if (isConnecting || inNoLogoutZone || logoutRequested) {
+		// The long block after killing a player keeps the character in the game, also without a connection
+		const auto fight = getCondition(CONDITION_INFIGHT, CONDITIONID_DEFAULT);
+		const bool longBlock = pzLocked && fight && fight->getTicks() > getInteger(ConfigManager::PZ_LOCKED);
+		if (isConnecting || inNoLogoutZone || logoutRequested || longBlock) {
 			return;
 		}
 
@@ -4628,8 +4631,14 @@ void Player::addInFightTicks(bool pzlock /*= false*/)
 		pzLocked = true;
 	}
 
-	auto condition =
-	    Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_INFIGHT, getInteger(ConfigManager::PZ_LOCKED), 0);
+	int64_t ticks = getInteger(ConfigManager::PZ_LOCKED);
+	if (pzlock) {
+		// After killing a player the block and the white skull last longer (whiteSkullTime is in seconds)
+		constexpr int64_t maxSeconds = std::numeric_limits<int32_t>::max() / 1000;
+		ticks = std::max(ticks, std::min(getInteger(ConfigManager::WHITE_SKULL_TIME), maxSeconds) * 1000);
+	}
+
+	auto condition = Condition::createCondition(CONDITIONID_DEFAULT, CONDITION_INFIGHT, ticks, 0);
 	addCondition(std::move(condition));
 }
 
