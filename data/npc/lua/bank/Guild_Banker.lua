@@ -168,6 +168,17 @@ function noAnswer:callback(npc, player, message, handler)
     return true, "Alright then."
 end
 
+local function addAmountSteps(topic)
+    local answer = topic:onAnswer()
+    answer.callback = globalAnswer.callback
+    answer.failureResponse = globalAnswer.failureResponse
+
+    local yes = answer:keyword("yes")
+    yes.callback = yesAnswer.callback
+    yes.failureResponse = yesAnswer.failureResponse
+    answer:keyword("no").callback = noAnswer.callback
+end
+
 ------------------------------------------------------------------------
 -- Info keywords
 ------------------------------------------------------------------------
@@ -217,6 +228,7 @@ function depositFromInfo:callback(npc, player, message, handler)
 end
 
 depositFromInfo.failureResponse = "I don't understand. Please tell me what you'd like to do with your {guild account}."
+addAmountSteps(depositFromInfo)
 
 ------------------------------------------------------------------------
 -- Withdraw (from guild account menu)
@@ -233,6 +245,7 @@ function withdrawFromInfo:callback(npc, player, message, handler)
 end
 
 withdrawFromInfo.failureResponse = "I don't understand. Please tell me what you'd like to do with your {guild account}."
+addAmountSteps(withdrawFromInfo)
 
 ------------------------------------------------------------------------
 -- Transfer (from guild account menu)
@@ -303,6 +316,9 @@ end
 
 deposit.failureResponse = "I don't understand. Please tell me what you'd like to do with your {guild account}."
 
+-- The amount is an answer to "deposit", so it needs the same steps as after the greeting
+addAmountSteps(deposit)
+
 local depositYes = deposit:keyword("yes")
 function depositYes:callback(npc, player, message, handler)
     local pid = player:getGuid()
@@ -349,6 +365,9 @@ function withdraw:callback(npc, player, message, handler)
 end
 
 withdraw.failureResponse = "I don't understand. Please tell me what you'd like to do with your {guild account}."
+
+-- The amount is an answer to "withdraw", so it needs the same steps as after the greeting
+addAmountSteps(withdraw)
 
 local withdrawYes = withdraw:keyword("yes")
 function withdrawYes:callback(npc, player, message, handler)
