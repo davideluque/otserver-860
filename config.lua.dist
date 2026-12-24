@@ -60,8 +60,8 @@ protectionTime = 10
 -- required to keep shared experience active.
 -- experienceShareRange: Maximum horizontal distance (in tiles) between party members
 -- experienceShareFloors: Maximum vertical floor difference allowed between party members
-expShareRange = 30
-expShareFloors = 1
+experienceShareRange = 30
+experienceShareFloors = 1
 expFromPlayersLevelRange = 75
 
 -- Connection Config
