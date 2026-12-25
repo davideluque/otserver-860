@@ -35,6 +35,10 @@ if (TFS_LUA_TEST_EXECUTABLE)
             ${PROJECT_SOURCE_DIR}/data/npc/lib/revnpcsys/handler.lua
             ${PROJECT_SOURCE_DIR}/data/npc/lib/revnpcsys/requirements.lua
             ${PROJECT_SOURCE_DIR}/data/npc/lib/revnpcsys/modules.lua)
+    add_test(NAME test_anti_advertising
+        COMMAND ${TFS_LUA_TEST_EXECUTABLE}
+            ${PROJECT_SOURCE_DIR}/.github/tests/anti_advertising.lua
+            ${PROJECT_SOURCE_DIR}/data/anti_advertising.lua)
 endif()
 
 # Missing DB credentials are a real CTest skip, never an apparent pass.
